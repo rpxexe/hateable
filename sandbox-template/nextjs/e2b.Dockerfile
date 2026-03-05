@@ -30,7 +30,14 @@ RUN apt-get update && apt-get install -y curl && apt-get clean && rm -rf /var/li
 WORKDIR /home/user
 
 # Create Next.js app (latest 15)
-RUN npx --yes create-next-app@latest . --ts --tailwind --eslint --app --yes
+RUN npx --yes create-next-app@latest . \
+  --ts \
+  --eslint \
+  --tailwind \
+  --app \
+  --turbopack \
+  --import-alias "@/*" \
+  --yes
 
 # Install shadcn/ui properly
 RUN npx --yes shadcn@latest init --yes
@@ -44,4 +51,4 @@ RUN sed -i "s/plugins: \\[/plugins: [require('tailwindcss-animate'), /" tailwind
 
 # Copy compile script
 COPY compile_page.sh /compile_page.sh
-RUN chmod +x /compile_page.sh
+RUN sed -i 's/\r$//' /compile_page.sh && chmod +x /compile_page.sh
