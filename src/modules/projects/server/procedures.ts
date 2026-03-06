@@ -5,8 +5,19 @@ import prisma from "@/lib/db";
 import { baseProcedure, createTRPCRouter } from "@/trpc/init";
 
 export const projectRouter = createTRPCRouter({
+  getOne: baseProcedure
+    .input(z.object({
+      id:z.string().min(1,"Id is required")
+    }))
+    .query(async ({input}) => {
+    return await prisma.project.findUniqueOrThrow({
+      where: {
+        id:input.id,
+      }
+    });
+  }),
   getMany: baseProcedure.query(async () => {
-    return prisma.project.findMany({
+    return await prisma.project.findMany({
       orderBy: {
         updatedAt: "desc",
       },
