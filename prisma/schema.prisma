@@ -13,6 +13,13 @@ datasource db {
   provider = "postgresql"
 }
 
+model Project{
+  id String @id @default(uuid())
+  name String
+  messages Message[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
 enum MessageRole{
   USER
   ASSISTANT
@@ -27,6 +34,8 @@ model Message{
   role MessageRole
   type MessageType
   fragment Fragment?
+  projectId String
+  project Project @relation(fields: [projectId],references: [id],onDelete: Cascade)
   createdAt DateTime  @default(now())
   updatedAt DateTime @updatedAt
 }
