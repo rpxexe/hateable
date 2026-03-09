@@ -13,6 +13,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { PROJECT_TEMPLATES } from "../../constants";
+import { useClerk } from "@clerk/nextjs";
 
 const formSchema = z.object({
   prompt: z
@@ -22,7 +23,8 @@ const formSchema = z.object({
 });
 export const ProjectForm = () => {
   const trpc = useTRPC();
-  const router=useRouter()
+  const router = useRouter()
+  const clerk = useClerk();
   const queryClient = useQueryClient();
   const createProject = useMutation(trpc.projects.create.mutationOptions({
     onSuccess: (data) => {
@@ -32,8 +34,11 @@ export const ProjectForm = () => {
 
     },
     onError: (err) => {
-      //TODO Redirect to billing page if specific error
       toast.error(err.message)
+      if (err.data?.code === "UNAUTHORIZED") {
+        clerk.openSignIn()
+      }
+      //TODO Redirect to billing page if specific error
     }
   }));
   const form = useForm<z.infer<typeof formSchema>>({

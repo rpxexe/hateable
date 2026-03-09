@@ -2,36 +2,41 @@ import z from "zod";
 import { inngest } from "@/inngest/client";
 import { generateSlug } from "random-word-slugs";
 import prisma from "@/lib/db";
-import { baseProcedure, createTRPCRouter } from "@/trpc/init";
+import { protectedProcedure, createTRPCRouter } from "@/trpc/init";
 
 export const projectRouter = createTRPCRouter({
-  getOne: baseProcedure
+  getOne: protectedProcedure
     .input(z.object({
       id:z.string().min(1,"Id is required")
     }))
-    .query(async ({input}) => {
+    .query(async ({input,ctx}) => {
     return await prisma.project.findUniqueOrThrow({
       where: {
+        userId:ctx.auth.userId,
         id:input.id,
       }
     });
   }),
-  getMany: baseProcedure.query(async () => {
+  getMany: protectedProcedure.query(async ({ctx}) => {
     return await prisma.project.findMany({
+      where: {
+        userId:ctx.auth.userId,
+      },
       orderBy: {
         updatedAt: "desc",
       },
     });
   }),
-  create: baseProcedure
+  create: protectedProcedure
     .input(
       z.object({
         value: z.string().min(1, "Value is Required").max(10000,"Value is too long"),
       }),
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input,ctx }) => {
       const createdProject = await prisma.project.create({
         data: {
+          userId:ctx.auth.userId,
           name: generateSlug(2, { format: "kebab" }),
           messages: {
             create: {
