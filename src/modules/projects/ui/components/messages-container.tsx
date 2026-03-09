@@ -8,7 +8,7 @@ import { MessageLoading } from "./message-loading";
 interface Props {
   projectId: string;
   activeFragment: Fragment | null;
-  setActiveFragment: (fragment: Fragment |null) => void;
+  setActiveFragment: (fragment: Fragment | null) => void;
 }
 export const MessagesContainer = ({
   projectId,
@@ -17,28 +17,33 @@ export const MessagesContainer = ({
 }: Props) => {
   const trpc = useTRPC();
   const bottomRef = useRef<HTMLDivElement>(null);
+  const lastAssistantMessageIdRef = useRef<string | null>(null);
   const { data: messages } = useSuspenseQuery(
-    trpc.messages.getMany.queryOptions({
-      projectId,
-    }, {
-      //TODO temporary live message update
-      refetchInterval: 5000
-    }),
+    trpc.messages.getMany.queryOptions(
+      {
+        projectId,
+      },
+      {
+        //TODO temporary live message update
+        refetchInterval: 5000,
+      },
+    ),
   );
-  //TODO this is causing problem
-  // useEffect(() => {
-  //   const lastAssistantMessageWithFragment = messages.findLast(
-  //     (message) => message.role === "ASSISTANT" && !!message.fragment,
-  //   );
-  //   if (lastAssistantMessageWithFragment) {
-  //       setActiveFragment(lastAssistantMessageWithFragment.fragment)
-  //   }
-  // }, [messages,setActiveFragment]);
+  useEffect(() => {
+    const lastAssistantMessage = messages.findLast((message) => message.role === "ASSISTANT");
+    if (
+      lastAssistantMessage?.fragment &&
+      lastAssistantMessage.id !== lastAssistantMessageIdRef.current
+    ) {
+      setActiveFragment(lastAssistantMessage.fragment);
+      lastAssistantMessageIdRef.current = lastAssistantMessage.id;
+    }
+  }, [messages, setActiveFragment]);
   useEffect(() => {
     bottomRef.current?.scrollIntoView();
   }, [messages.length]);
-  const lastMessage = messages[messages.length - 1]
-  const isLastMessageUser=lastMessage?.role==="USER"
+  const lastMessage = messages[messages.length - 1];
+  const isLastMessageUser = lastMessage?.role === "USER";
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <div className="flex-1 min-h-0 overflow-y-auto">
@@ -50,12 +55,14 @@ export const MessagesContainer = ({
               role={message.role}
               fragment={message.fragment}
               createdAt={message.createdAt}
-              isActiveFragment={activeFragment?.id===message.fragment?.id}
-              onFragmentClick={() => {setActiveFragment(message.fragment)}}
+              isActiveFragment={activeFragment?.id === message.fragment?.id}
+              onFragmentClick={() => {
+                setActiveFragment(message.fragment);
+              }}
               type={message.type}
             />
           ))}
-          {isLastMessageUser && <MessageLoading/>}
+          {isLastMessageUser && <MessageLoading />}
           <div ref={bottomRef} />
         </div>
       </div>
