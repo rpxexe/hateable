@@ -29,8 +29,8 @@ export const ProjectForm = () => {
   const createProject = useMutation(trpc.projects.create.mutationOptions({
     onSuccess: (data) => {
       queryClient.invalidateQueries(trpc.projects.getMany.queryOptions())
+      queryClient.invalidateQueries(trpc.usage.status.queryOptions())
       router.push(`/projects/${data.id}`)
-      //TODO Invalidate Usage Status
 
     },
     onError: (err) => {
@@ -38,7 +38,9 @@ export const ProjectForm = () => {
       if (err.data?.code === "UNAUTHORIZED") {
         clerk.openSignIn()
       }
-      //TODO Redirect to billing page if specific error
+      if (err.data?.code === "TOO_MANY_REQUESTS") {
+        router.push("/pricing")
+      }
     }
   }));
   const form = useForm<z.infer<typeof formSchema>>({
