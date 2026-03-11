@@ -13,6 +13,7 @@ import {
 import { getSandbox, lastAssistantTextMessageContent, parseAgentOutput } from "./utils";
 import { FRAGMENT_TITLE_PROMPT, PROMPT, RESPONSE_PROMPT } from "@/prompt";
 import prisma from "@/lib/db";
+import { SANDBOX_TIMEOUT } from "./types";
 
 interface AgentState{
   summary: string;
@@ -25,6 +26,7 @@ export const codeAgentFunction = inngest.createFunction(
   async ({ event, step }) => {
     const sandboxId = await step.run("get-sandbox-id", async () => {
       const sandbox = await Sandbox.create("111rpx/hateable-nextjs-test-2");
+      await sandbox.setTimeout(SANDBOX_TIMEOUT)
       return sandbox.sandboxId;
     });
     const previousMessages = await step.run("get-previous-messages", async () => {
@@ -34,8 +36,9 @@ export const codeAgentFunction = inngest.createFunction(
           projectId: event.data.projectId,
         },
         orderBy: {
-          createdAt:"desc",//TODO change it t asc if AI doesn't understand whats your latest message
-        }
+          createdAt:"desc",
+        },
+        take: 7,
       })
       for (const message of messages) {
         formattedMessages.push({
@@ -44,7 +47,7 @@ export const codeAgentFunction = inngest.createFunction(
           content:message.content
         })
       }
-      return formattedMessages;
+      return formattedMessages.reverse();
     })
     const state = createState<AgentState>({
       summary: "",

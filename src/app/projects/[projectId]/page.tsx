@@ -1,7 +1,8 @@
+import { Suspense } from "react"
+import { ErrorBoundary } from "react-error-boundary"
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query"
 import { ProjectView } from "@/modules/projects/ui/views/project-view"
 import { getQueryClient, trpc } from "@/trpc/server"
-import { Suspense } from "react"
 
 interface Props{
     params: Promise<{
@@ -18,13 +19,14 @@ const page = async ({ params }: Props) => {
         id:projectId,
     }))
   return (
-      <HydrationBoundary state={dehydrate(queryClient)}>
-          <Suspense fallback={<p>Loading Project...</p>}>
-              
-          <ProjectView projectId={projectId}/>
-          </Suspense>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <ErrorBoundary fallback={<p>Error!</p>}>
+        <Suspense fallback={<p>Loading Project...</p>}>
+          <ProjectView projectId={projectId} />
+        </Suspense>
+      </ErrorBoundary>
     </HydrationBoundary>
-  )
+  );
 }
 
 export default page
