@@ -19,7 +19,7 @@ const UserMessage = ({ content }: UserMessageProps) => {
 
 interface FragmentCardProps{
     fragment: Fragment;
-    isActiveFragment: Boolean;
+    isActiveFragment: boolean;
     onFragmentClick:(fragment:Fragment)=>void
 }
 const FragmentCard = ({
@@ -46,7 +46,7 @@ interface AssistantMessageProps {
   content: string;
   fragment: Fragment | null;
   createdAt: Date;
-  isActiveFragment: Boolean;
+  isActiveFragment: boolean;
   onFragmentClick: (fragment: Fragment) => void;
   type: MessageType;
 }
@@ -85,7 +85,7 @@ interface MessageCardProps {
   role: MessageRole;
   fragment: Fragment | null;
   createdAt: Date;
-  isActiveFragment: Boolean;
+  isActiveFragment: boolean;
   onFragmentClick: (fragment: Fragment) => void;
   type: MessageType;
 }

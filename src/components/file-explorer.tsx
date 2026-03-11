@@ -143,7 +143,7 @@ export const FileExplorer = ({ files }: FileExplorerProps) => {
           </div>
         ) : (
           <div className="flex h-full items-center justify-center text-muted-foreground">
-            <p>Select a file to view it's content</p>
+              <p>Select a file to view it&apos;s content</p>
           </div>
         )}
       </ResizablePanel>
