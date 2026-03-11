@@ -7,9 +7,11 @@ import {
   createTool,
   createNetwork,
   Tool,
+  type Message,
+  createState,
 } from "@inngest/agent-kit";
-import { getSandbox, lastAssistantTextMessageContent } from "./utils";
-import { PROMPT } from "@/prompt";
+import { getSandbox, lastAssistantTextMessageContent, parseAgentOutput } from "./utils";
+import { FRAGMENT_TITLE_PROMPT, PROMPT, RESPONSE_PROMPT } from "@/prompt";
 import prisma from "@/lib/db";
 
 interface AgentState{
@@ -25,6 +27,33 @@ export const codeAgentFunction = inngest.createFunction(
       const sandbox = await Sandbox.create("111rpx/hateable-nextjs-test-2");
       return sandbox.sandboxId;
     });
+    const previousMessages = await step.run("get-previous-messages", async () => {
+      const formattedMessages: Message[] = []
+      const messages = await prisma.message.findMany({
+        where: {
+          projectId: event.data.projectId,
+        },
+        orderBy: {
+          createdAt:"desc",//TODO change it t asc if AI doesn't understand whats your latest message
+        }
+      })
+      for (const message of messages) {
+        formattedMessages.push({
+          type: "text",
+          role: message.role === "ASSISTANT" ? "assistant" : "user",
+          content:message.content
+        })
+      }
+      return formattedMessages;
+    })
+    const state = createState<AgentState>({
+      summary: "",
+      files:{}
+    }, {
+      messages:previousMessages,
+    }
+    
+    )
 
     const codeAgent = createAgent<AgentState>({
       name: "code-agent",
@@ -76,7 +105,10 @@ export const codeAgentFunction = inngest.createFunction(
               }),
             ),
           }),
-          handler: async ({ files }, { step, network }:Tool.Options<AgentState>) => {
+          handler: async (
+            { files },
+            { step, network }: Tool.Options<AgentState>,
+          ) => {
             const newFiles = await step?.run(
               "createOrUpdateFiles",
               async () => {
@@ -139,6 +171,7 @@ export const codeAgentFunction = inngest.createFunction(
       name: "coding-agent-network",
       agents: [codeAgent],
       maxIter: 15,
+      defaultState:state,
       router: async ({ network }) => {
         const summary = network.state.data.summary;
         if (summary) {
@@ -147,7 +180,31 @@ export const codeAgentFunction = inngest.createFunction(
         return codeAgent;
       },
     });
-    const result = await network.run(event.data.value);
+    const result = await network.run(event.data.value, { state });
+    
+    const fragmentTitleGenerator = createAgent<AgentState>({
+      name: "fragment-title-generator",
+      description: "A fragment title generator",
+      system: FRAGMENT_TITLE_PROMPT,
+      model: openai({
+        model: "openai/gpt-4o-mini",
+        apiKey: process.env.OPEN_ROUTER_API_KEY,
+        baseUrl: "https://openrouter.ai/api/v1",
+      })
+    })
+    const responseGenerator = createAgent<AgentState>({
+      name: "response-generator",
+      description: "A response generator",
+      system: RESPONSE_PROMPT,
+      model: openai({
+        model: "openai/gpt-4o-mini",
+        apiKey: process.env.OPEN_ROUTER_API_KEY,
+        baseUrl: "https://openrouter.ai/api/v1",
+      })
+    })
+    const { output: fragmentTitleOutput } = await fragmentTitleGenerator.run(result.state.data.summary)
+    const { output: responseOutput } = await responseGenerator.run(result.state.data.summary)
+    
     const isError = !result.state.data.summary || Object.keys(result.state.data.files || {}).length === 0;
     const sandboxUrl = await step.run("get-sandbox-url", async () => {
       const sandbox = await getSandbox(sandboxId);
@@ -160,7 +217,7 @@ export const codeAgentFunction = inngest.createFunction(
           data: {
             projectId:event.data.projectId,
             content: "Something went wrong.",
-            role: "ASSISTANT",
+            role: "ASSISTANT",  
             type:"ERROR"
           }
         })
@@ -168,13 +225,13 @@ export const codeAgentFunction = inngest.createFunction(
       return await prisma.message.create({
         data: {
           projectId:event.data.projectId,
-          content: result.state.data.summary,
+          content: parseAgentOutput(responseOutput),
           role: "ASSISTANT",
           type: "RESULT",
           fragment: {
             create: {
               sandboxUrl,
-              title: "Fragment",
+              title: parseAgentOutput(fragmentTitleOutput),
               files:result.state.data.files
             }
           }
