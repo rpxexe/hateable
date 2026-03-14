@@ -27,7 +27,7 @@ export const FragmentWeb = ({ data }: Props) => {
             <RefreshCcwIcon />
           </Button>
         </Hint>
-        <Hint text="CLick to copy" side="bottom">
+        <Hint text="Click to copy" side="bottom">
           <Button
             variant="outline"
             size="sm"
